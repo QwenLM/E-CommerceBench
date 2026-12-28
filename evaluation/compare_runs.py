@@ -63,12 +63,15 @@ def _g(d: Any, *keys: str, default: str = "-") -> Any:
     return d if d not in ({}, None) else default
 
 
+def _analysis_files(session_dir: Path) -> List[Path]:
+    pattern = "run_*_analysis.json"
+    organized = sorted((session_dir / "metrics").glob(pattern))
+    return organized or sorted(session_dir.glob(pattern))
+
+
 def _load_session(session_dir: Path) -> List[Tuple[str, Dict]]:
     runs = []
-    # Support organized layout (metrics/) and legacy flat layout
-    metrics_dir = session_dir / "metrics"
-    search_dir = metrics_dir if metrics_dir.is_dir() else session_dir
-    for p in sorted(search_dir.glob("run_*_analysis.json")):
+    for p in _analysis_files(session_dir):
         try:
             with open(p, encoding="utf-8") as f:
                 runs.append((p.name, json.load(f)))
@@ -94,10 +97,7 @@ def _mean_std(values: List[float]) -> Tuple[float, float]:
 
 
 def _has_analysis(d: Path) -> bool:
-    return bool(
-        list((d / "metrics").glob("run_*_analysis.json"))
-        or list(d.glob("run_*_analysis.json"))
-    )
+    return bool(_analysis_files(d))
 
 
 def _discover_sessions(log_dir: Path, model_patterns: List[str]) -> List[Path]:
