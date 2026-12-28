@@ -56,6 +56,7 @@ def extract_chatbox_conversations(lines: list[str]) -> dict[str, list[str]]:
 
         # --- Assistant calls chatbox ---
         if role == "assistant" and msg.get("tool_calls"):
+            logged_suppliers = set()
             for tc in msg["tool_calls"]:
                 func = tc.get("function", {})
                 if func.get("name") != "chatbox":
@@ -72,7 +73,10 @@ def extract_chatbox_conversations(lines: list[str]) -> dict[str, list[str]]:
                 tc_id = tc.get("id", "")
                 if tc_id:
                     tcid_to_supplier[tc_id] = supplier_uid
-                supplier_lines.setdefault(supplier_uid, []).append((idx, raw_line))
+                # A single assistant message may call the same supplier twice.
+                if supplier_uid not in logged_suppliers:
+                    supplier_lines.setdefault(supplier_uid, []).append((idx, raw_line))
+                    logged_suppliers.add(supplier_uid)
 
         # --- Tool results ---
         if role == "tool":
