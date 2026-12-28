@@ -240,7 +240,8 @@ def main():
     elif len(args.paths) == 1 and Path(args.paths[0]).is_dir():
         p = Path(args.paths[0])
         sub_sessions = [
-            d for d in sorted(p.iterdir()) if d.is_dir() and _has_analysis(d)
+            d for d in sorted(p.iterdir())
+            if d.is_dir() and d.name != "metrics" and _has_analysis(d)
         ]
         if sub_sessions:
             sessions = [(s.name, _load_session(s)) for s in sub_sessions]
@@ -249,11 +250,13 @@ def main():
                 render_comparison(sessions, csv_output=args.csv)
                 return 0
         runs = _load_session(p)
-        if runs:
-            render_single(runs)
-        else:
+        if not runs:
             print(f"No analysis files found in {p}", file=sys.stderr)
             return 1
+        if args.csv:
+            render_comparison([(p.name, runs)], csv_output=True)
+        else:
+            render_single(runs)
     else:
         sessions = []
         for a in args.paths:
@@ -268,7 +271,7 @@ def main():
                         sessions.append((p.name, [(p.name, json.load(f))]))
                 except Exception as e:
                     print(f"  (skip {p}: {e})", file=sys.stderr)
-        if len(sessions) == 1:
+        if len(sessions) == 1 and not args.csv:
             render_single(sessions[0][1])
         elif sessions:
             render_comparison(sessions, csv_output=args.csv)
