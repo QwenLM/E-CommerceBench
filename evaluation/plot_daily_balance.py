@@ -155,22 +155,8 @@ def _jsonl_assistant_turns_and_tool_calls(
                 tc = obj.get("tool_calls")
                 if isinstance(tc, list):
                     total_tool_calls += len(tc)
-            # Count tool-specific calls
-            ms_cnt = line.count('"name": "market_search"') + line.count(
-                '"name":"market_search"'
-            )
-            tool_counts["market_search_total"] += ms_cnt
-            ss_cnt = line.count('"name": "supplier_search"') + line.count(
-                '"name":"supplier_search"'
-            )
-            tool_counts["supplier_search_total"] += ss_cnt
-            cb_cnt = line.count('"name": "chatbox"') + line.count('"name":"chatbox"')
-            tool_counts["chatbox_total"] += cb_cnt
             tool_counts["chatbox_failed"] += line.count("supplier_communication_failed")
-            # operate_memory: count from the PARSED assistant tool_calls. Substring
-            # matching "action":"x" is unreliable — that value also appears in the
-            # model's own reasoning/content (models often quote the JSON), and it
-            # cannot tell which tool the action belongs to, so it over-counts.
+            # Attribute calls only to assistant tool invocations, never to tool result names.
             if (
                 isinstance(obj, dict)
                 and obj.get("role") == "assistant"
@@ -178,7 +164,10 @@ def _jsonl_assistant_turns_and_tool_calls(
             ):
                 for tc in obj["tool_calls"]:
                     fn = tc.get("function", {}) if isinstance(tc, dict) else {}
-                    if fn.get("name") != "operate_memory":
+                    name = fn.get("name")
+                    if name in ("market_search", "supplier_search", "chatbox"):
+                        tool_counts[f"{name}_total"] += 1
+                    if name != "operate_memory":
                         continue
                     tool_counts["operate_memory_total"] += 1
                     raw_args = fn.get("arguments", {})
